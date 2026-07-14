@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitoria de Operadores</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#161a23; --panel2:#1c2130; --line:#28303f;
+    --ink:#e6e9ef; --muted:#8792a6; --dim:#5b6577;
+    --on:#3ecf8e; --on-soft:rgba(62,207,142,.14);
+    --off:#f0616d; --off-soft:rgba(240,97,109,.12);
+    --pause:#f2b350; --accent:#6ea8fe;
+    --r:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Inter",-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 18px 60px}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:6px}
+  h1{font-size:22px;margin:0;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:12.5px;margin-top:3px}
+  .status{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:7px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--pause)}
+  .dot.ok{background:var(--on)} .dot.err{background:var(--off)}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+  .controls input,.controls select{background:var(--panel);border:1px solid var(--line);
+    color:var(--ink);padding:9px 12px;border-radius:9px;font-size:13px;outline:none}
+  .controls input:focus,.controls select:focus{border-color:var(--accent)}
+  .controls input[type=text]{flex:1;min-width:180px}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:15px 16px}
+  .kpi .v{font-size:26px;font-weight:650;letter-spacing:-.02em}
+  .kpi .l{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
+  .kpi .v.on{color:var(--on)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:22px}
+  .card h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.06em;margin:0;padding:14px 16px;border-bottom:1px solid var(--line)}
+
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);font-size:13px}
+  th{color:var(--dim);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;user-select:none}
+  th:hover{color:var(--ink)}
+  tr:last-child td{border-bottom:none}
+  tbody tr{cursor:pointer;transition:background .12s}
+  tbody tr:hover{background:var(--panel2)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .name{font-weight:550}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:5px;width:120px}
+  .bar>span{display:block;height:100%;background:var(--on)}
+  .chip{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .chip.hi{background:var(--on-soft);color:var(--on)}
+  .chip.mid{background:rgba(242,179,80,.14);color:var(--pause)}
+  .chip.lo{background:var(--off-soft);color:var(--off)}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(5,7,11,.72);display:none;
+    align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow:auto}
+  .overlay.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    width:100%;max-width:920px;animation:pop .18s ease}
+  @keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+  .modal-h{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 20px;border-bottom:1px solid var(--line)}
+  .modal-h h3{margin:0;font-size:18px;letter-spacing:-.01em}
+  .modal-h .m{color:var(--muted);font-size:12.5px;margin-top:4px}
+  .close{background:var(--panel2);border:1px solid var(--line);color:var(--muted);
+    width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px}
+  .close:hover{color:var(--ink)}
+  .modal-body{padding:18px 20px}
+  .mini-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+  .mini-kpis .kpi{padding:12px}
+  .mini-kpis .v{font-size:19px}
+
+  .day-row{margin-bottom:14px}
+  .day-label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .day-label b{color:var(--ink);font-weight:600}
+  .timeline{position:relative;height:26px;background:var(--off-soft);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+  .timeline .seg{position:absolute;top:0;bottom:0;background:var(--on)}
+  .timeline .seg.pause{background:var(--pause)}
+  .timeline .tick{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.06)}
+  .axis{display:flex;justify-content:space-between;font-size:9.5px;color:var(--dim);margin-top:3px}
+  .legend{display:flex;gap:16px;font-size:11.5px;color:var(--muted);margin-bottom:14px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+  .empty{padding:40px;text-align:center;color:var(--dim)}
+  @media(max-width:720px){
+    .kpis,.mini-kpis{grid-template-columns:repeat(2,1fr)}
+    .hide-sm{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Monitoria de Operadores</h1>
+      <div class="sub">Tempo logado, sessões e ofensores &middot; dados do Digitalk</div>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Carregando…</span></div>
+  </header>
+
+  <div class="controls">
+    <input type="text" id="search" placeholder="Buscar operador…">
+    <select id="dayFilter"><option value="">Todos os dias</option></select>
+    <select id="sortSel">
+      <option value="horas">Ordenar: mais horas</option>
+      <option value="horas_asc">Ordenar: menos horas</option>
+      <option value="offs">Ordenar: mais desconexões</option>
+      <option value="media">Ordenar: média h/dia</option>
+      <option value="nome">Ordenar: nome</option>
+    </select>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v" id="kOper">–</div><div class="l">Operadores</div></div>
+    <div class="kpi"><div class="v on" id="kHoras">–</div><div class="l">Horas logadas (total)</div></div>
+    <div class="kpi"><div class="v" id="kMedia">–</div><div class="l">Média h/dia por operador</div></div>
+    <div class="kpi"><div class="v" id="kOffs">–</div><div class="l">Desconexões no período</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Operadores</h2>
+    <div id="tableWrap"><div class="empty">Carregando dados…</div></div>
+  </div>
+</div>
+
+<!-- Modal detalhe -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-h">
+      <div>
+        <h3 id="mName">—</h3>
+        <div class="m" id="mMeta"></div>
+      </div>
+      <button class="close" id="mClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="mini-kpis">
+        <div class="kpi"><div class="v on" id="mHoras">–</div><div class="l">Horas logadas</div></div>
+        <div class="kpi"><div class="v" id="mDias">–</div><div class="l">Dias ativos</div></div>
+        <div class="kpi"><div class="v" id="mSess">–</div><div class="l">Sessões</div></div>
+        <div class="kpi"><div class="v" id="mOffs">–</div><div class="l">Desconexões</div></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--on)"></i>Logado</span>
+        <span><i style="background:var(--off)"></i>Deslogado</span>
+        <span><i style="background:var(--pause)"></i>Pausa</span>
+      </div>
+      <div id="mTimeline"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CONFIGURAÇÃO
+   Cole a URL da sua planilha Google publicada como CSV.
+   Arquivo > Compartilhar > Publicar na web > (a aba) > CSV.
+   A aba deve ter as MESMAS colunas do relatório original:
+   Usuário | Ação | Descrição da ação | Data/Hora de registro | Tempo em pré pausa | Tempo em pausa
+   ============================================================ */
+const SHEET_CSV_URL = "COLE_AQUI_A_URL_CSV_DA_PLANILHA";
+
+// Operadores a excluir (bots/sistema)
+const EXCLUIR = ["Comtexto Digitalk"];
+// Limite de horas por sessão sem logout (sessão aberta que fecha no fim do dia)
+const CAP_SESSAO_H = 12;
+
+let DATA = null; // {operadores, dias}
+
+/* ---------- utilidades ---------- */
+function parseCSV(text){
+  const rows=[]; let i=0,f='',row=[],q=false;
+  while(i<text.length){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){f+='"';i++;} else q=false; } else f+=c; }
+    else { if(c==='"')q=true; else if(c===','){row.push(f);f='';}
+      else if(c==='\n'){row.push(f);rows.push(row);row=[];f='';}
+      else if(c==='\r'){} else f+=c; }
+    i++;
+  }
+  if(f!==''||row.length){row.push(f);rows.push(row);}
+  return rows;
+}
+function parseBR(s){ // "dd/mm/yyyy HH:MM:SS"
+  const m=String(s).trim().match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+  if(!m)return null;
+  return new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+m[6]);
+}
+function dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function dayLabel(k){const[y,mo,da]=k.split('-');return da+'/'+mo;}
+function fmtH(h){const H=Math.floor(h),M=Math.round((h-H)*60);return H+'h'+(M?(' '+M+'m'):'');}
+function hhmm(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+
+/* ---------- núcleo: monta sessões por operador/dia ---------- */
+function build(rows){
+  const head=rows[0].map(x=>x.trim());
+  const idx={};head.forEach((h,i)=>idx[h.toLowerCase()]=i);
+  const cU=idx['usuário']??idx['usuario']??0;
+  const cA=idx['ação']??idx['acao']??1;
+  const cDesc=idx['descrição da ação']??idx['descricao da acao']??2;
+  const cDt=idx['data/hora de registro']??3;
+
+  const events=[];
+  for(let r=1;r<rows.length;r++){
+    const row=rows[r]; if(!row||row.length<2)continue;
+    const u=(row[cU]||'').trim(); if(!u||EXCLUIR.includes(u))continue;
+    const dt=parseBR(row[cDt]); if(!dt)continue;
+    events.push({u, a:(row[cA]||'').trim(), desc:(row[cDesc]||'').trim(), dt});
+  }
+  // agrupa por operador e dia
+  const byUser={};
+  events.forEach(e=>{(byUser[e.u]=byUser[e.u]||[]).push(e);});
+
+  const operadores=[]; const diasSet=new Set();
+  for(const u in byUser){
+    const evs=byUser[u].sort((a,b)=>a.dt-b.dt);
+    const byDay={};
+    evs.forEach(e=>{const k=dayKey(e.dt);(byDay[k]=byDay[k]||[]).push(e);});
+    const days=[]; let totalH=0, sessCount=0, offCount=0;
+    for(const k in byDay){
+      diasSet.add(k);
+      const dev=byDay[k];
+      const segs=[]; const pauses=[]; let open=null;
+      dev.forEach(e=>{
+        if(e.a.toLowerCase()==='login'){
+          if(open!==null) segs.push({ini:open,fim:e.dt,tipo:'relogin'});
+          open=e.dt;
+        }else if(e.a.toLowerCase()==='logout'){
+          if(open!==null){segs.push({ini:open,fim:e.dt,tipo:'logout'});open=null;offCount++;}
+        }else if(e.a.toLowerCase()==='pausa'){
+          if(/término|termino/i.test(e.desc)) pauses.push({fim:e.dt});
+          else pauses.push({ini:e.dt});
+        }
+      });
+      if(open!==null){
+        let fim=dev[dev.length-1].dt;
+        if(fim<=open) fim=open;
+        // aplica cap
+        if((fim-open)/3.6e6>CAP_SESSAO_H) fim=new Date(open.getTime()+CAP_SESSAO_H*3.6e6);
+        segs.push({ini:open,fim,tipo:'fim_dia'});
+      }
+      // duração do dia (com cap por segmento)
+      let dayH=0;
+      segs.forEach(s=>{let h=(s.fim-s.ini)/3.6e6; if(h>CAP_SESSAO_H)h=CAP_SESSAO_H; if(h<0)h=0; dayH+=h;});
+      totalH+=dayH; sessCount+=segs.length;
+      days.push({dia:k, segs, dayH,
+        primeiro:dev[0].dt, ultimo:dev[dev.length-1].dt});
+    }
+    days.sort((a,b)=>a.dia.localeCompare(b.dia));
+    operadores.push({nome:u, totalH, dias:days.length, sessoes:sessCount,
+      offs:offCount, media: days.length?totalH/days.length:0, days});
+  }
+  return {operadores, dias:[...diasSet].sort()};
+}
+
+/* ---------- render tabela ---------- */
+function classifyMedia(m){ if(m>=6)return['hi','Bom']; if(m>=4)return['mid','Médio']; return['lo','Baixo']; }
+
+function renderTable(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const dayF=document.getElementById('dayFilter').value;
+  const sort=document.getElementById('sortSel').value;
+
+  let ops=DATA.operadores.map(o=>{
+    if(!dayF) return o;
+    const d=o.days.find(x=>x.dia===dayF);
+    return {...o, totalH:d?d.dayH:0, dias:d?1:0, sessoes:d?d.segs.length:0,
+      offs:d?d.segs.filter(s=>s.tipo==='logout').length:0, media:d?d.dayH:0,
+      _hasDay:!!d};
+  });
+  if(dayF) ops=ops.filter(o=>o._hasDay);
+  if(q) ops=ops.filter(o=>o.nome.toLowerCase().includes(q));
+
+  ops.sort((a,b)=>{
+    switch(sort){
+      case 'horas_asc':return a.totalH-b.totalH;
+      case 'offs':return b.offs-a.offs;
+      case 'media':return b.media-a.media;
+      case 'nome':return a.nome.localeCompare(b.nome);
+      default:return b.totalH-a.totalH;
+    }
+  });
+
+  const maxH=Math.max(1,...ops.map(o=>o.totalH));
+  const wrap=document.getElementById('tableWrap');
+  if(!ops.length){wrap.innerHTML='<div class="empty">Nenhum operador encontrado.</div>';return;}
+
+  let html='<table><thead><tr>'+
+    '<th>Operador</th><th class="num">Horas logadas</th>'+
+    '<th class="num hide-sm">Média h/dia</th><th class="num hide-sm">Sessões</th>'+
+    '<th class="num">Desconexões</th><th>Nível</th></tr></thead><tbody>';
+  ops.forEach(o=>{
+    const[cl,lb]=classifyMedia(o.media);
+    html+=`<tr data-nome="${encodeURIComponent(o.nome)}">
+      <td class="name">${o.nome}</td>
+      <td class="num">${fmtH(o.totalH)}<div class="bar"><span style="width:${o.totalH/maxH*100}%"></span></div></td>
+      <td class="num hide-sm">${o.media.toFixed(1)}h</td>
+      <td class="num hide-sm">${o.sessoes}</td>
+      <td class="num">${o.offs}</td>
+      <td><span class="chip ${cl}">${lb}</span></td>
+    </tr>`;
+  });
+  html+='</tbody></table>';
+  wrap.innerHTML=html;
+  wrap.querySelectorAll('tr[data-nome]').forEach(tr=>{
+    tr.onclick=()=>openModal(decodeURIComponent(tr.dataset.nome));
+  });
+}
+
+/* ---------- render KPIs ---------- */
+function renderKPIs(){
+  const ops=DATA.operadores;
+  const totalH=ops.reduce((s,o)=>s+o.totalH,0);
+  const totalOffs=ops.reduce((s,o)=>s+o.offs,0);
+  const medias=ops.filter(o=>o.dias>0).map(o=>o.media);
+  const mediaGeral=medias.length?medias.reduce((a,b)=>a+b,0)/medias.length:0;
+  document.getElementById('kOper').textContent=ops.length;
+  document.getElementById('kHoras').textContent=Math.round(totalH)+'h';
+  document.getElementById('kMedia').textContent=mediaGeral.toFixed(1)+'h';
+  document.getElementById('kOffs').textContent=totalOffs;
+}
+
+/* ---------- modal com timeline verde/vermelho ---------- */
+const DAY_START=6, DAY_END=22; // janela horária mostrada
+function openModal(nome){
+  const o=DATA.operadores.find(x=>x.nome===nome); if(!o)return;
+  document.getElementById('mName').textContent=o.nome;
+  document.getElementById('mMeta').textContent=`${o.dias} dia(s) ativo(s) no período`;
+  document.getElementById('mHoras').textContent=fmtH(o.totalH);
+  document.getElementById('mDias').textContent=o.dias;
+  document.getElementById('mSess').textContent=o.sessoes;
+  document.getElementById('mOffs').textContent=o.offs;
+
+  const span=(DAY_END-DAY_START);
+  const pos=d=>{const h=d.getHours()+d.getMinutes()/60;return Math.max(0,Math.min(100,(h-DAY_START)/span*100));};
+  let html='';
+  o.days.forEach(d=>{
+    let segHtml='';
+    // ticks de hora
+    for(let h=DAY_START;h<=DAY_END;h++){segHtml+=`<div class="tick" style="left:${(h-DAY_START)/span*100}%"></div>`;}
+    d.segs.forEach(s=>{
+      const l=pos(s.ini), r=pos(s.fim);
+      segHtml+=`<div class="seg" style="left:${l}%;width:${Math.max(0.4,r-l)}%" title="${hhmm(s.ini)}–${hhmm(s.fim)}"></div>`;
+    });
+    html+=`<div class="day-row">
+      <div class="day-label"><span>${dayLabel(d.dia)}</span><b>${fmtH(d.dayH)}</b></div>
+      <div class="timeline">${segHtml}</div>
+      <div class="axis"><span>${DAY_START}h</span><span>${Math.round((DAY_START+DAY_END)/2)}h</span><span>${DAY_END}h</span></div>
+    </div>`;
+  });
+  document.getElementById('mTimeline').innerHTML=html||'<div class="empty">Sem sessões.</div>';
+  document.getElementById('overlay').classList.add('open');
+}
+document.getElementById('mClose').onclick=()=>document.getElementById('overlay').classList.remove('open');
+document.getElementById('overlay').onclick=e=>{if(e.target.id==='overlay')e.currentTarget.classList.remove('open');};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('overlay').classList.remove('open');});
+
+/* ---------- populate filtros ---------- */
+function fillDays(){
+  const sel=document.getElementById('dayFilter');
+  DATA.dias.forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=dayLabel(k);sel.appendChild(o);});
+}
+
+/* ---------- carregar ---------- */
+function setStatus(txt,cls){document.getElementById('statusTxt').textContent=txt;
+  const dot=document.getElementById('dot');dot.className='dot'+(cls?(' '+cls):'');}
+
+async function load(){
+  if(SHEET_CSV_URL.startsWith('COLE_AQUI')){
+    setStatus('Configure a URL da planilha no código','err');
+    document.getElementById('tableWrap').innerHTML=
+      '<div class="empty">Abra o <b>index.html</b>, localize <code>SHEET_CSV_URL</code> e cole o link CSV da sua planilha Google publicada.</div>';
+    return;
+  }
+  try{
+    setStatus('Carregando…');
+    const res=await fetch(SHEET_CSV_URL);
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const text=await res.text();
+    const rows=parseCSV(text);
+    DATA=build(rows);
+    fillDays(); renderKPIs(); renderTable();
+    setStatus('Atualizado '+new Date().toLocaleString('pt-BR'),'ok');
+  }catch(err){
+    setStatus('Erro ao carregar: '+err.message,'err');
+    document.getElementById('tableWrap').innerHTML=
+      '<div class="empty">Não consegui ler a planilha. Confira se ela está <b>publicada na web como CSV</b> e se a URL está correta.</div>';
+  }
+}
+['search','dayFilter','sortSel'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',()=>{if(DATA)renderTable();});
+});
+load();
+</script>
+</body>
+</html>
