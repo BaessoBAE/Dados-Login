@@ -162,7 +162,7 @@
    A aba deve ter as MESMAS colunas do relatório original:
    Usuário | Ação | Descrição da ação | Data/Hora de registro | Tempo em pré pausa | Tempo em pausa
    ============================================================ */
-const SHEET_CSV_URL = "COLE_AQUI_A_URL_CSV_DA_PLANILHA";
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQBw3XyWbawEOWf2jPz_DMrrQI0hqmzZz85kVKXia_a3GRF2wzjg3j80nbKu4U9eb4JKvgUP_yMMqAh/pubhtml";
 
 // Operadores a excluir (bots/sistema)
 const EXCLUIR = ["Comtexto Digitalk"];
@@ -369,6 +369,15 @@ function fillDays(){
 function setStatus(txt,cls){document.getElementById('statusTxt').textContent=txt;
   const dot=document.getElementById('dot');dot.className='dot'+(cls?(' '+cls):'');}
 
+function normalizeUrl(u){
+  // Aceita pubhtml, pub e /edit → converte para saída CSV
+  u=u.trim();
+  if(/\/pubhtml/.test(u))  return u.replace(/\/pubhtml.*$/, '/pub?output=csv');
+  if(/\/pub(\?|$)/.test(u)) return u.replace(/\/pub(\?.*)?$/, '/pub?output=csv');
+  if(/output=csv/.test(u)) return u;
+  return u;
+}
+
 async function load(){
   if(SHEET_CSV_URL.startsWith('COLE_AQUI')){
     setStatus('Configure a URL da planilha no código','err');
@@ -378,7 +387,7 @@ async function load(){
   }
   try{
     setStatus('Carregando…');
-    const res=await fetch(SHEET_CSV_URL);
+    const res=await fetch(normalizeUrl(SHEET_CSV_URL));
     if(!res.ok)throw new Error('HTTP '+res.status);
     const text=await res.text();
     const rows=parseCSV(text);
